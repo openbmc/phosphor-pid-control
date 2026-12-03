@@ -145,10 +145,9 @@ double ThermalController::inputProc(void)
             value = compare(value, cachedValue);
         }
 
-        if (oldValue != value)
+        if (!acceptable || (oldValue != value))
         {
             leaderName = in.name;
-            _owner->updateThermalPowerDebugInterface(_id, leaderName, value, 0);
         }
 
         acceptable = true;
@@ -161,6 +160,10 @@ double ThermalController::inputProc(void)
         // make it a no-op, as the error will be zero. This provides safe
         // behavior until the inputs become acceptable.
         value = setptProc();
+    }
+    else if (!leaderName.empty())
+    {
+        _owner->updateThermalPowerDebugInterface(_id, leaderName, value, 0);
     }
 
     if (debugEnabled)
