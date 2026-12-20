@@ -151,7 +151,8 @@ double pid(pid_info_t* pidinfoptr, double input, double setpoint,
         {
             // Back calculate integral term for the cases where we limited the
             // output
-            integralTerm = output - proportionalTerm;
+            integralTerm = output - proportionalTerm - derivativeTerm -
+                           feedFwdTerm;
         }
     }
 
