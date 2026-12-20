@@ -23,8 +23,9 @@ unit_tests = [
     'dbus_passive_unittest',
     'dbus_util_unittest',
     'json_parse_unittest',
-    'pid_json_unittest',
+    'pid_ec_unittest',
     'pid_fancontroller_unittest',
+    'pid_json_unittest',
     'pid_stepwisecontroller_unittest',
     'pid_thermalcontroller_unittest',
     'pid_zone_unittest',
@@ -43,7 +44,11 @@ unittest_source = {
     ],
     'dbus_util_unittest': ['../dbus/dbusutil.cpp'],
     'json_parse_unittest': ['../buildjson/buildjson.cpp'],
-    'pid_json_unittest': ['../pid/buildjson.cpp', '../util.cpp'],
+    'pid_ec_unittest': [
+        '../pid/ec/logging.cpp',
+        '../pid/ec/pid.cpp',
+        '../pid/tuning.cpp',
+    ],
     'pid_fancontroller_unittest': [
         '../pid/ec/pid.cpp',
         '../pid/ec/logging.cpp',
@@ -52,6 +57,7 @@ unittest_source = {
         '../pid/tuning.cpp',
         '../pid/util.cpp',
     ],
+    'pid_json_unittest': ['../pid/buildjson.cpp', '../util.cpp'],
     'pid_stepwisecontroller_unittest': [
         '../pid/ec/stepwise.cpp',
         '../pid/stepwisecontroller.cpp',
