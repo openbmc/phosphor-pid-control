@@ -5,6 +5,7 @@
 #include "test/zone_mock.hpp"
 
 #include <exception>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -200,6 +201,129 @@ TEST(ThermalControllerTest, InputProc_MultipleInputsTempToMargin)
 
     // 82 degrees temp, 85 degrees Tjmax => 3 degrees of safety margin
     EXPECT_EQ(3.0, p->inputProc());
+}
+
+TEST(ThermalControllerTest, InputProc_UpdatesDebugInterfaceOnceWithWinner)
+{
+    ZoneMock z;
+
+    std::vector<pid_control::conf::SensorInput> inputs = {
+        {"in0"}, {"in1"}, {"in2"}};
+    double setpoint = 75.0;
+    ec::pidinfo initial;
+
+    std::unique_ptr<PIDController> p = ThermalController::createThermalPid(
+        &z, "therm1", inputs, setpoint, initial, ThermalType::absolute);
+    ASSERT_NE(p, nullptr);
+
+    EXPECT_CALL(z, getCachedValue(StrEq("in0"))).WillOnce(Return(48.0));
+    EXPECT_CALL(z, getCachedValue(StrEq("in1"))).WillOnce(Return(52.0));
+    EXPECT_CALL(z, getCachedValue(StrEq("in2"))).WillOnce(Return(54.0));
+    EXPECT_CALL(z, updateThermalPowerDebugInterface("therm1", "in2", 54.0, 0))
+        .Times(1);
+
+    EXPECT_EQ(54.0, p->inputProc());
+}
+
+TEST(ThermalControllerTest, InputProc_MarginUpdatesDebugInterfaceOnceWithWinner)
+{
+    ZoneMock z;
+
+    std::vector<pid_control::conf::SensorInput> inputs = {
+        {"in0"}, {"in1"}, {"in2"}};
+    double setpoint = 10.0;
+    ec::pidinfo initial;
+
+    std::unique_ptr<PIDController> p = ThermalController::createThermalPid(
+        &z, "therm1", inputs, setpoint, initial, ThermalType::margin);
+    ASSERT_NE(p, nullptr);
+
+    EXPECT_CALL(z, getCachedValue(StrEq("in0"))).WillOnce(Return(30.0));
+    EXPECT_CALL(z, getCachedValue(StrEq("in1"))).WillOnce(Return(20.0));
+    EXPECT_CALL(z, getCachedValue(StrEq("in2"))).WillOnce(Return(10.0));
+    EXPECT_CALL(z, updateThermalPowerDebugInterface("therm1", "in2", 10.0, 0))
+        .Times(1);
+
+    EXPECT_EQ(10.0, p->inputProc());
+}
+
+TEST(ThermalControllerTest,
+     InputProc_SummationUpdatesDebugInterfaceOnceWithTotal)
+{
+    ZoneMock z;
+
+    std::vector<pid_control::conf::SensorInput> inputs = {{"in0"}, {"in1"}};
+    double setpoint = 100.0;
+    ec::pidinfo initial;
+
+    std::unique_ptr<PIDController> p = ThermalController::createThermalPid(
+        &z, "therm1", inputs, setpoint, initial, ThermalType::summation);
+    ASSERT_NE(p, nullptr);
+
+    EXPECT_CALL(z, getCachedValue(StrEq("in0"))).WillOnce(Return(5.0));
+    EXPECT_CALL(z, getCachedValue(StrEq("in1"))).WillOnce(Return(10.0));
+    EXPECT_CALL(z, updateThermalPowerDebugInterface("therm1", "in1", 15.0, 0))
+        .Times(1);
+
+    EXPECT_EQ(15.0, p->inputProc());
+}
+
+TEST(ThermalControllerTest, InputProc_SummationNanThenZeroUsesValidLeader)
+{
+    ZoneMock z;
+
+    std::vector<pid_control::conf::SensorInput> inputs = {{"in0"}, {"in1"}};
+    double setpoint = 100.0;
+    ec::pidinfo initial;
+
+    std::unique_ptr<PIDController> p = ThermalController::createThermalPid(
+        &z, "therm1", inputs, setpoint, initial, ThermalType::summation);
+    ASSERT_NE(p, nullptr);
+
+    EXPECT_CALL(z, getCachedValue(StrEq("in0")))
+        .WillOnce(Return(std::numeric_limits<double>::quiet_NaN()));
+    EXPECT_CALL(z, getCachedValue(StrEq("in1"))).WillOnce(Return(0.0));
+    EXPECT_CALL(z, updateThermalPowerDebugInterface("therm1", "in1", 0.0, 0))
+        .Times(1);
+
+    EXPECT_EQ(0.0, p->inputProc());
+}
+
+TEST(ThermalControllerTest, InputProc_EmptyLeaderSkipsDebugInterfaceUpdate)
+{
+    ZoneMock z;
+    const std::vector<pid_control::conf::SensorInput> inputs = {{""}};
+    ec::pidinfo initial;
+
+    auto p = ThermalController::createThermalPid(
+        &z, "therm1", inputs, 40.0, initial, ThermalType::summation);
+    ASSERT_NE(p, nullptr);
+
+    EXPECT_CALL(z, getCachedValue(StrEq(""))).WillOnce(Return(5.0));
+    EXPECT_CALL(z, updateThermalPowerDebugInterface(_, _, _, _)).Times(0);
+
+    EXPECT_EQ(5.0, p->inputProc());
+}
+
+TEST(ThermalControllerTest, InputProc_AllNanSkipsDebugInterfaceUpdate)
+{
+    ZoneMock z;
+
+    std::vector<pid_control::conf::SensorInput> inputs = {{"in0"}, {"in1"}};
+    double setpoint = 75.0;
+    ec::pidinfo initial;
+
+    std::unique_ptr<PIDController> p = ThermalController::createThermalPid(
+        &z, "therm1", inputs, setpoint, initial, ThermalType::absolute);
+    ASSERT_NE(p, nullptr);
+
+    EXPECT_CALL(z, getCachedValue(StrEq("in0")))
+        .WillOnce(Return(std::numeric_limits<double>::quiet_NaN()));
+    EXPECT_CALL(z, getCachedValue(StrEq("in1")))
+        .WillOnce(Return(std::numeric_limits<double>::quiet_NaN()));
+    EXPECT_CALL(z, updateThermalPowerDebugInterface(_, _, _, _)).Times(0);
+
+    EXPECT_EQ(75.0, p->inputProc());
 }
 
 TEST(ThermalControllerTest, NegHysteresis_BehavesAsExpected)
