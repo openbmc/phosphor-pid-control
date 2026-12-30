@@ -4,6 +4,7 @@
 #include "fan.hpp"
 #include "pidcontroller.hpp"
 
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -46,6 +47,7 @@ class FanController : public PIDController
   private:
     std::vector<std::string> _inputs;
     FanSpeedDirection _direction = FanSpeedDirection::NEUTRAL;
+    double _lastDuty = std::numeric_limits<double>::quiet_NaN();
 
     // Cosmetic only, to reduce frequency of repetitive messages
     bool failsafeTransition = true;

@@ -22,6 +22,7 @@ namespace
 {
 
 using ::testing::_;
+using ::testing::InSequence;
 using ::testing::Return;
 using ::testing::StrEq;
 
@@ -309,6 +310,43 @@ TEST(FanControllerTest, OutputProc_VerifyRedundantWrites)
     // This is a fan PID, so calling outputProc will try to write this value
     // to the sensors.
     p->outputProc(50.0);
+}
+
+TEST(FanControllerTest, Process_VerifySlewOnFailsafeChange)
+{
+    ZoneMock z;
+    SensorMock s("fan0", 0);
+
+    ec::pidinfo initial;
+    initial.ts = 1.0;
+    initial.feedFwdGain = 1.0;
+    initial.outLim.max = 100.0;
+    initial.slewNeg = -1.0;
+    initial.slewPos = 2.0;
+
+    std::unique_ptr<PIDController> p =
+        FanController::createFanPid(&z, "fan1", {"fan0"}, initial);
+
+    EXPECT_CALL(z, getMaxSetPointRequest()).WillRepeatedly(Return(30.0));
+    EXPECT_CALL(z, getCachedValue(StrEq("fan0"))).WillRepeatedly(Return(0.0));
+    EXPECT_CALL(z, getFailSafeMode())
+        .WillOnce(Return(false))
+        .WillOnce(Return(true))
+        .WillOnce(Return(true))
+        .WillOnce(Return(false));
+    EXPECT_CALL(z, getFailSafePercent()).WillRepeatedly(Return(100.0));
+    EXPECT_CALL(z, getSensor(StrEq("fan0"))).WillRepeatedly(Return(&s));
+
+    InSequence seq;
+    EXPECT_CALL(s, write(0.30, false, _));
+    EXPECT_CALL(s, write(0.32, false, _));
+    EXPECT_CALL(s, write(0.34, false, _));
+    EXPECT_CALL(s, write(0.33, false, _));
+
+    p->process();
+    p->process();
+    p->process();
+    p->process();
 }
 
 } // namespace

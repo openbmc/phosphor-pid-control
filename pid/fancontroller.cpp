@@ -160,6 +160,20 @@ void FanController::outputProc(double value)
                     percent = failsafePercent;
                 }
             }
+
+            auto* info = getPIDInfo();
+            if (info->slewNeg != 0.0)
+            {
+                percent =
+                    std::max(percent, _lastDuty + info->slewNeg * info->ts);
+                info->lastOutput = percent;
+            }
+            if (info->slewPos != 0.0)
+            {
+                percent =
+                    std::min(percent, _lastDuty + info->slewPos * info->ts);
+                info->lastOutput = percent;
+            }
         }
 
         // Always print if debug enabled
@@ -203,6 +217,8 @@ void FanController::outputProc(double value)
                 "ZONE", _owner->getZoneID(), "PWM_VALUE", percent);
         }
     }
+
+    _lastDuty = percent;
 
     // value and kFanFailSafeDutyCycle are 10 for 10% so let's fix that.
     percent /= 100.0;
